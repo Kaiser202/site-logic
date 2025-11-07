@@ -1,0 +1,176 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Upload, Loader2, ChefHat } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import Header from "@/components/Header";
+
+interface Recipe {
+  name: string;
+  description: string;
+  ingredients: string[];
+  instructions: string[];
+  nutrition?: string;
+}
+
+const ReceiptScanner = () => {
+  const [loading, setLoading] = useState(false);
+  const [items, setItems] = useState<string[]>([]);
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const { toast } = useToast();
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast({
+        title: "Invalid file",
+        description: "Please upload an image file",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // Convert image to base64
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const base64Image = reader.result as string;
+
+        const { data, error } = await supabase.functions.invoke("scan-receipt", {
+          body: { image: base64Image },
+        });
+
+        if (error) throw error;
+
+        setItems(data.items || []);
+        setRecipes(data.recipes || []);
+        
+        toast({
+          title: "Success!",
+          description: `Found ${data.items?.length || 0} items and generated ${data.recipes?.length || 0} recipes`,
+        });
+      };
+      reader.readAsDataURL(file);
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to scan receipt",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      
+      <div className="container mx-auto px-4 py-8">
+        <h1 className="text-3xl font-bold mb-6">Receipt Scanner</h1>
+        
+        <Card className="p-8 mb-8 text-center">
+          <div className="mb-4">
+            <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-accent">
+              <Upload className="h-8 w-8 text-accent-foreground" />
+            </div>
+          </div>
+          <h2 className="text-xl font-semibold mb-2">Upload Your Receipt</h2>
+          <p className="text-muted-foreground mb-6">
+            Take a photo of your grocery receipt and we'll extract the items and suggest recipes
+          </p>
+          
+          <label htmlFor="receipt-upload">
+            <Button disabled={loading} asChild>
+              <span>
+                {loading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="mr-2 h-4 w-4" />
+                    Choose Image
+                  </>
+                )}
+              </span>
+            </Button>
+          </label>
+          <input
+            id="receipt-upload"
+            type="file"
+            accept="image/*"
+            onChange={handleFileUpload}
+            className="hidden"
+          />
+        </Card>
+
+        {items.length > 0 && (
+          <Card className="p-6 mb-8">
+            <h3 className="text-xl font-semibold mb-4">Detected Items</h3>
+            <div className="flex flex-wrap gap-2">
+              {items.map((item, index) => (
+                <span
+                  key={index}
+                  className="px-3 py-1 bg-accent text-accent-foreground rounded-full text-sm"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {recipes.length > 0 && (
+          <div className="space-y-6">
+            <h3 className="text-2xl font-bold flex items-center gap-2">
+              <ChefHat className="h-6 w-6 text-primary" />
+              Suggested Recipes
+            </h3>
+            
+            {recipes.map((recipe, index) => (
+              <Card key={index} className="p-6">
+                <h4 className="text-xl font-semibold mb-2">{recipe.name}</h4>
+                <p className="text-muted-foreground mb-4">{recipe.description}</p>
+                
+                <div className="mb-4">
+                  <h5 className="font-semibold mb-2">Ingredients:</h5>
+                  <ul className="list-disc list-inside space-y-1 text-muted-foreground">
+                    {recipe.ingredients.map((ing, i) => (
+                      <li key={i}>{ing}</li>
+                    ))}
+                  </ul>
+                </div>
+                
+                <div className="mb-4">
+                  <h5 className="font-semibold mb-2">Instructions:</h5>
+                  <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
+                    {recipe.instructions.map((step, i) => (
+                      <li key={i}>{step}</li>
+                    ))}
+                  </ol>
+                </div>
+                
+                {recipe.nutrition && (
+                  <div className="mt-4 p-4 bg-muted/30 rounded-lg">
+                    <h5 className="font-semibold mb-2">Nutritional Information:</h5>
+                    <p className="text-sm text-muted-foreground whitespace-pre-line">
+                      {recipe.nutrition}
+                    </p>
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default ReceiptScanner;
