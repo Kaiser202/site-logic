@@ -11,6 +11,9 @@ interface Store {
   name: string;
   address: string;
   distance: number;
+  lat?: number;
+  lon?: number;
+  acceptsEBT?: boolean;
 }
 
 const GroceryStores = () => {
@@ -99,7 +102,10 @@ const GroceryStores = () => {
       <Header />
       
       <div className="container mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold mb-6">Find Grocery Stores</h1>
+        <h1 className="text-3xl font-bold mb-2">Find EBT-Accepting Grocery Stores</h1>
+        <p className="text-muted-foreground mb-6">
+          Search for nearby stores that accept EBT/SNAP benefits
+        </p>
         
         <div className="mb-8 flex gap-4 max-w-2xl">
           <Input
@@ -124,16 +130,34 @@ const GroceryStores = () => {
             
             {results.map((store, index) => (
               <Card key={index} className="p-6">
-                <h3 className="text-xl font-semibold mb-2">{store.name}</h3>
-                <div className="flex items-start gap-2 text-muted-foreground">
+                <div className="flex justify-between items-start mb-2">
+                  <h3 className="text-xl font-semibold">{store.name}</h3>
+                  {store.acceptsEBT && (
+                    <span className="bg-primary text-primary-foreground px-2 py-1 rounded text-xs font-semibold">
+                      EBT
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-start gap-2 text-muted-foreground mb-3">
                   <MapPin className="h-5 w-5 mt-0.5 flex-shrink-0" />
-                  <div>
+                  <div className="flex-1">
                     <p>{store.address}</p>
                     <p className="text-sm font-medium text-primary mt-1">
                       {store.distance.toFixed(1)} miles away
                     </p>
                   </div>
                 </div>
+                {store.lat && store.lon && (
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${store.lat},${store.lon}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-primary hover:underline inline-flex items-center gap-1"
+                  >
+                    <MapPin className="h-4 w-4" />
+                    Open in Google Maps
+                  </a>
+                )}
               </Card>
             ))}
           </div>

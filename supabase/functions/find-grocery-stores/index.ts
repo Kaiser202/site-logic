@@ -49,9 +49,9 @@ serve(async (req) => {
   }
 
   try {
-    const { zipCode, lat, lon, radius = 5 } = await req.json();
+    const { zipCode, lat, lon, radius = 10 } = await req.json();
     
-    console.log('Finding grocery stores for:', { zipCode, lat, lon, radius });
+    console.log('Finding EBT-accepting grocery stores for:', { zipCode, lat, lon, radius });
 
     let searchLat = lat;
     let searchLon = lon;
@@ -72,68 +72,86 @@ serve(async (req) => {
 
     console.log('Searching near:', searchLat, searchLon);
 
-    // Use Overpass API to find grocery stores from OpenStreetMap
-    const overpassQuery = `
-      [out:json][timeout:25];
-      (
-        node["shop"="supermarket"](around:${radius * 1609.34},${searchLat},${searchLon});
-        node["shop"="grocery"](around:${radius * 1609.34},${searchLat},${searchLon});
-        node["shop"="convenience"](around:${radius * 1609.34},${searchLat},${searchLon});
-        way["shop"="supermarket"](around:${radius * 1609.34},${searchLat},${searchLon});
-        way["shop"="grocery"](around:${radius * 1609.34},${searchLat},${searchLon});
-      );
-      out center;
-    `;
-
-    const response = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      body: overpassQuery,
-      headers: {
-        'Content-Type': 'text/plain'
-      }
+    // Query USDA SNAP Retailer Locator API using ArcGIS Feature Service
+    const snapApiUrl = 'https://services1.arcgis.com/RLQu0rK7h4kbsBq5/arcgis/rest/services/Store_Locations/FeatureServer/0/query';
+    
+    // Calculate bounding box (approximate)
+    const latDelta = radius / 69; // 1 degree latitude ≈ 69 miles
+    const lonDelta = radius / (69 * Math.cos(searchLat * Math.PI / 180));
+    
+    const params = new URLSearchParams({
+      f: 'json',
+      where: '1=1',
+      outFields: 'Store_Name,Address,Address2,City,State,Zip5,Longitude,Latitude',
+      geometry: JSON.stringify({
+        xmin: searchLon - lonDelta,
+        ymin: searchLat - latDelta,
+        xmax: searchLon + lonDelta,
+        ymax: searchLat + latDelta,
+        spatialReference: { wkid: 4326 }
+      }),
+      geometryType: 'esriGeometryEnvelope',
+      spatialRel: 'esriSpatialRelIntersects',
+      returnGeometry: 'false',
+      outSR: '4326',
     });
 
-    if (!response.ok) {
-      throw new Error(`Overpass API error: ${response.status}`);
+    const snapResponse = await fetch(`${snapApiUrl}?${params.toString()}`);
+
+    if (!snapResponse.ok) {
+      throw new Error(`SNAP API error: ${snapResponse.status}`);
     }
 
-    const data = await response.json();
-    
-    const results = data.elements.map((element: any) => {
-      // Get coordinates (different for nodes vs ways)
-      const storeLat = element.lat || element.center?.lat;
-      const storeLon = element.lon || element.center?.lon;
-      
-      if (!storeLat || !storeLon) return null;
+    const snapData = await snapResponse.json();
 
-      const distance = calculateDistance(searchLat, searchLon, storeLat, storeLon);
+    if (!snapData.features || snapData.features.length === 0) {
+      console.log('No EBT-accepting stores found');
+      return new Response(
+        JSON.stringify({ results: [] }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
-      // Build address from tags
-      const tags = element.tags || {};
-      const addressParts = [
-        tags['addr:housenumber'],
-        tags['addr:street'],
-        tags['addr:city'],
-        tags['addr:state'],
-        tags['addr:postcode']
-      ].filter(Boolean);
+    // Process the results
+    const stores = snapData.features
+      .map((feature: any) => {
+        const attrs = feature.attributes;
+        const storeLat = attrs.Latitude;
+        const storeLon = attrs.Longitude;
+        
+        if (!storeLat || !storeLon) return null;
+        
+        const distance = calculateDistance(searchLat, searchLon, storeLat, storeLon);
+        
+        if (distance > radius) return null;
 
-      return {
-        name: tags.name || tags.brand || 'Grocery Store',
-        address: addressParts.length > 0 
-          ? addressParts.join(', ')
-          : 'Address not available',
-        distance: distance
-      };
-    })
-    .filter((store: any) => store !== null)
-    .sort((a: any, b: any) => a.distance - b.distance)
-    .slice(0, 20); // Limit to 20 results
+        const address = [
+          attrs.Address,
+          attrs.Address2,
+          attrs.City,
+          attrs.State,
+          attrs.Zip5
+        ].filter(Boolean).join(', ');
 
-    console.log(`Found ${results.length} grocery stores`);
+        return {
+          name: attrs.Store_Name || 'Unknown Store',
+          address: address || 'Address not available',
+          distance: distance,
+          lat: storeLat,
+          lon: storeLon,
+          acceptsEBT: true,
+        };
+      })
+      .filter(Boolean);
+
+    // Sort by distance and limit results
+    stores.sort((a: any, b: any) => a.distance - b.distance);
+    const limitedStores = stores.slice(0, 50);
+
+    console.log(`Found ${limitedStores.length} EBT-accepting stores`);
 
     return new Response(
-      JSON.stringify({ results }),
+      JSON.stringify({ results: limitedStores }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
 

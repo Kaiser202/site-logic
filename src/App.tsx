@@ -7,6 +7,7 @@ import Home from "./pages/Home";
 import FoodBanks from "./pages/FoodBanks";
 import GroceryStores from "./pages/GroceryStores";
 import ReceiptScanner from "./pages/ReceiptScanner";
+import Gallery from "./pages/Gallery";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import NotFound from "./pages/NotFound";
@@ -24,6 +25,7 @@ const App = () => (
           <Route path="/food-banks" element={<FoodBanks />} />
           <Route path="/grocery-stores" element={<GroceryStores />} />
           <Route path="/receipt-scanner" element={<ReceiptScanner />} />
+          <Route path="/gallery" element={<Gallery />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
