@@ -51,7 +51,7 @@ serve(async (req) => {
   try {
     const { zipCode, lat, lon, radius = 10 } = await req.json();
     
-    console.log('Finding EBT-accepting grocery stores for:', { zipCode, lat, lon, radius });
+    console.log('Finding grocery stores for:', { zipCode, lat, lon, radius });
 
     let searchLat = lat;
     let searchLon = lon;
@@ -72,93 +72,90 @@ serve(async (req) => {
 
     console.log('Searching near:', searchLat, searchLon);
 
-    // Query USDA SNAP Retailer Locator API using ArcGIS Feature Service
-    const snapApiUrl = 'https://services1.arcgis.com/RLQu0rK7h4kbsBq5/arcgis/rest/services/Store_Locations/FeatureServer/0/query';
+    // Use Overpass API to find grocery stores from OpenStreetMap
+    const radiusMeters = radius * 1609.34; // Convert miles to meters
     
-    // Calculate bounding box (approximate)
-    const latDelta = radius / 69; // 1 degree latitude ≈ 69 miles
-    const lonDelta = radius / (69 * Math.cos(searchLat * Math.PI / 180));
-    
-    const params = new URLSearchParams({
-      f: 'json',
-      where: '1=1',
-      outFields: 'Store_Name,Address,Address2,City,State,Zip5,Longitude,Latitude',
-      geometry: JSON.stringify({
-        xmin: searchLon - lonDelta,
-        ymin: searchLat - latDelta,
-        xmax: searchLon + lonDelta,
-        ymax: searchLat + latDelta,
-        spatialReference: { wkid: 4326 }
-      }),
-      geometryType: 'esriGeometryEnvelope',
-      spatialRel: 'esriSpatialRelIntersects',
-      returnGeometry: 'false',
-      outSR: '4326',
+    const overpassQuery = `
+      [out:json][timeout:25];
+      (
+        node["shop"="supermarket"](around:${radiusMeters},${searchLat},${searchLon});
+        node["shop"="grocery"](around:${radiusMeters},${searchLat},${searchLon});
+        node["shop"="convenience"](around:${radiusMeters},${searchLat},${searchLon});
+        way["shop"="supermarket"](around:${radiusMeters},${searchLat},${searchLon});
+        way["shop"="grocery"](around:${radiusMeters},${searchLat},${searchLon});
+        way["shop"="convenience"](around:${radiusMeters},${searchLat},${searchLon});
+      );
+      out center;
+    `;
+
+    const response = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      body: overpassQuery,
+      headers: {
+        'Content-Type': 'text/plain'
+      }
     });
 
-    const snapResponse = await fetch(`${snapApiUrl}?${params.toString()}`);
-
-    if (!snapResponse.ok) {
-      throw new Error(`SNAP API error: ${snapResponse.status}`);
+    if (!response.ok) {
+      console.error(`Overpass API error: ${response.status}`);
+      throw new Error(`Overpass API error: ${response.status}`);
     }
 
-    const snapData = await snapResponse.json();
-
-    if (!snapData.features || snapData.features.length === 0) {
-      console.log('No EBT-accepting stores found');
-      return new Response(
-        JSON.stringify({ results: [] }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Process the results
-    const stores = snapData.features
-      .map((feature: any) => {
-        const attrs = feature.attributes;
-        const storeLat = attrs.Latitude;
-        const storeLon = attrs.Longitude;
+    const data = await response.json();
+    
+    const results = data.elements
+      .map((element: any) => {
+        // Get coordinates (different for nodes vs ways)
+        const storeLat = element.lat || element.center?.lat;
+        const storeLon = element.lon || element.center?.lon;
         
         if (!storeLat || !storeLon) return null;
-        
-        const distance = calculateDistance(searchLat, searchLon, storeLat, storeLon);
-        
-        if (distance > radius) return null;
 
-        const address = [
-          attrs.Address,
-          attrs.Address2,
-          attrs.City,
-          attrs.State,
-          attrs.Zip5
-        ].filter(Boolean).join(', ');
+        const distance = calculateDistance(searchLat, searchLon, storeLat, storeLon);
+
+        // Build address from tags
+        const tags = element.tags || {};
+        const addressParts = [
+          tags['addr:housenumber'],
+          tags['addr:street'],
+          tags['addr:city'],
+          tags['addr:state'],
+          tags['addr:postcode']
+        ].filter(Boolean);
+
+        // Determine if it accepts EBT (we can't know for sure from OSM data, so we'll mark all as potential)
+        // In reality, most major supermarkets and grocery stores do accept EBT
+        const isLikelyEBT = tags.shop === 'supermarket' || tags.shop === 'grocery';
 
         return {
-          name: attrs.Store_Name || 'Unknown Store',
-          address: address || 'Address not available',
+          name: tags.name || tags.brand || 'Grocery Store',
+          address: addressParts.length > 0 
+            ? addressParts.join(', ')
+            : 'Address not available',
           distance: distance,
           lat: storeLat,
           lon: storeLon,
-          acceptsEBT: true,
+          acceptsEBT: isLikelyEBT // Mark larger stores as likely accepting EBT
         };
       })
-      .filter(Boolean);
+      .filter((store: any) => store !== null)
+      .sort((a: any, b: any) => a.distance - b.distance)
+      .slice(0, 50); // Limit to 50 results
 
-    // Sort by distance and limit results
-    stores.sort((a: any, b: any) => a.distance - b.distance);
-    const limitedStores = stores.slice(0, 50);
-
-    console.log(`Found ${limitedStores.length} EBT-accepting stores`);
+    console.log(`Found ${results.length} grocery stores`);
 
     return new Response(
-      JSON.stringify({ results: limitedStores }),
+      JSON.stringify({ results }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
 
   } catch (error: any) {
     console.error('Error:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ 
+        error: error.message,
+        results: [] 
+      }),
       { 
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }

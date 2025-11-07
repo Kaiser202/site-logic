@@ -73,52 +73,72 @@ serve(async (req) => {
 
     console.log('Searching near:', searchLat, searchLon);
 
-    // Query USDA SNAP Retailer API
-    const featureServiceUrl = 
-      "https://services1.arcgis.com/RLQu0rK7h4kbsBq5/arcgis/rest/services/Store_Locations/FeatureServer/0/query";
+    // Use Overpass API to find food banks, food pantries, and soup kitchens
+    const radiusMeters = radius * 1609.34; // Convert miles to meters
     
-    const params = new URLSearchParams({
-      where: '1=1',
-      geometry: `${searchLon},${searchLat}`,
-      geometryType: 'esriGeometryPoint',
-      inSR: '4326',
-      spatialRel: 'esriSpatialRelIntersects',
-      distance: String(radius * 1609.34), // Convert miles to meters
-      units: 'esriSRUnit_Meter',
-      outFields: '*',
-      returnGeometry: 'true',
-      f: 'json'
+    const overpassQuery = `
+      [out:json][timeout:25];
+      (
+        node["amenity"="food_bank"](around:${radiusMeters},${searchLat},${searchLon});
+        way["amenity"="food_bank"](around:${radiusMeters},${searchLat},${searchLon});
+        node["amenity"="social_facility"]["social_facility"="food_bank"](around:${radiusMeters},${searchLat},${searchLon});
+        way["amenity"="social_facility"]["social_facility"="food_bank"](around:${radiusMeters},${searchLat},${searchLon});
+        node["amenity"="community_centre"]["community_centre:for"="food_distribution"](around:${radiusMeters},${searchLat},${searchLon});
+        way["amenity"="community_centre"]["community_centre:for"="food_distribution"](around:${radiusMeters},${searchLat},${searchLon});
+      );
+      out center;
+    `;
+
+    const response = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      body: overpassQuery,
+      headers: {
+        'Content-Type': 'text/plain'
+      }
     });
-    
-    const response = await fetch(`${featureServiceUrl}?${params}`);
-    
+
     if (!response.ok) {
-      throw new Error(`USDA API error: ${response.status}`);
+      console.error(`Overpass API error: ${response.status}`);
+      throw new Error(`Overpass API error: ${response.status}`);
     }
-    
+
     const data = await response.json();
     
-    const results = (data.features || []).map((feature: any) => {
-      const attrs = feature.attributes;
-      const geom = feature.geometry;
-      
-      const distance = calculateDistance(
-        searchLat,
-        searchLon,
-        geom.y,
-        geom.x
-      );
+    const results = data.elements
+      .map((element: any) => {
+        // Get coordinates (different for nodes vs ways)
+        const bankLat = element.lat || element.center?.lat;
+        const bankLon = element.lon || element.center?.lon;
+        
+        if (!bankLat || !bankLon) return null;
 
-      return {
-        name: attrs.Store_Name || 'Unknown Store',
-        address: `${attrs.Address || ''}, ${attrs.City || ''}, ${attrs.State || ''} ${attrs.Zip5 || ''}`.trim(),
-        distance: distance,
-        phone: attrs.Store_Phone || null,
-        hours: null
-      };
-    }).sort((a: any, b: any) => a.distance - b.distance);
+        const distance = calculateDistance(searchLat, searchLon, bankLat, bankLon);
 
-    console.log(`Found ${results.length} locations`);
+        // Build address from tags
+        const tags = element.tags || {};
+        const addressParts = [
+          tags['addr:housenumber'],
+          tags['addr:street'],
+          tags['addr:city'],
+          tags['addr:state'],
+          tags['addr:postcode']
+        ].filter(Boolean);
+
+        return {
+          name: tags.name || tags.operator || 'Food Bank',
+          address: addressParts.length > 0 
+            ? addressParts.join(', ')
+            : 'Address not available',
+          distance: distance,
+          phone: tags.phone || tags['contact:phone'] || null,
+          hours: tags.opening_hours || null
+        };
+      })
+      .filter((bank: any) => bank !== null)
+      .sort((a: any, b: any) => a.distance - b.distance)
+      .slice(0, 20); // Limit to 20 results
+
+    console.log(`Found ${results.length} food banks`);
 
     return new Response(
       JSON.stringify({ results }),
@@ -128,7 +148,10 @@ serve(async (req) => {
   } catch (error: any) {
     console.error('Error:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ 
+        error: error.message,
+        results: [] 
+      }),
       { 
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
