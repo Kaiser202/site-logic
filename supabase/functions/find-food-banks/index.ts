@@ -56,7 +56,6 @@ serve(async (req) => {
     let searchLat = lat;
     let searchLon = lon;
 
-    // If we have a ZIP code but no coordinates, geocode it
     if (zipCode && (!searchLat || !searchLon)) {
       const coords = await geocodeZip(zipCode);
       if (coords) {
@@ -73,8 +72,8 @@ serve(async (req) => {
 
     console.log('Searching near:', searchLat, searchLon);
 
-    // Use Overpass API to find food banks, food pantries, and soup kitchens
-    const radiusMeters = radius * 1609.34; // Convert miles to meters
+    // Search for food assistance locations
+    const radiusMeters = radius * 1609.34;
     
     const overpassQuery = `
       [out:json][timeout:25];
@@ -83,8 +82,12 @@ serve(async (req) => {
         way["amenity"="food_bank"](around:${radiusMeters},${searchLat},${searchLon});
         node["amenity"="social_facility"]["social_facility"="food_bank"](around:${radiusMeters},${searchLat},${searchLon});
         way["amenity"="social_facility"]["social_facility"="food_bank"](around:${radiusMeters},${searchLat},${searchLon});
-        node["amenity"="community_centre"]["community_centre:for"="food_distribution"](around:${radiusMeters},${searchLat},${searchLon});
-        way["amenity"="community_centre"]["community_centre:for"="food_distribution"](around:${radiusMeters},${searchLat},${searchLon});
+        node["amenity"="community_centre"]["community_centre:for"~"food"](around:${radiusMeters},${searchLat},${searchLon});
+        way["amenity"="community_centre"]["community_centre:for"~"food"](around:${radiusMeters},${searchLat},${searchLon});
+        node["amenity"="place_of_worship"]["religion"="christian"]["denomination"~"."](around:${radiusMeters},${searchLat},${searchLon});
+        way["amenity"="place_of_worship"]["religion"="christian"]["denomination"~"."](around:${radiusMeters},${searchLat},${searchLon});
+        node["shop"="charity"](around:${radiusMeters},${searchLat},${searchLon});
+        way["shop"="charity"](around:${radiusMeters},${searchLat},${searchLon});
       );
       out center;
     `;
@@ -106,7 +109,6 @@ serve(async (req) => {
     
     const results = data.elements
       .map((element: any) => {
-        // Get coordinates (different for nodes vs ways)
         const bankLat = element.lat || element.center?.lat;
         const bankLon = element.lon || element.center?.lon;
         
@@ -114,7 +116,6 @@ serve(async (req) => {
 
         const distance = calculateDistance(searchLat, searchLon, bankLat, bankLon);
 
-        // Build address from tags
         const tags = element.tags || {};
         const addressParts = [
           tags['addr:housenumber'],
@@ -124,8 +125,20 @@ serve(async (req) => {
           tags['addr:postcode']
         ].filter(Boolean);
 
+        // Determine name based on type
+        let name = tags.name || tags.operator;
+        if (!name) {
+          if (tags.amenity === 'place_of_worship') {
+            name = `${tags.denomination || 'Community'} Church`;
+          } else if (tags.shop === 'charity') {
+            name = 'Charity Organization';
+          } else {
+            name = 'Food Assistance Location';
+          }
+        }
+
         return {
-          name: tags.name || tags.operator || 'Food Bank',
+          name,
           address: addressParts.length > 0 
             ? addressParts.join(', ')
             : 'Address not available',
@@ -136,9 +149,9 @@ serve(async (req) => {
       })
       .filter((bank: any) => bank !== null)
       .sort((a: any, b: any) => a.distance - b.distance)
-      .slice(0, 20); // Limit to 20 results
+      .slice(0, 20);
 
-    console.log(`Found ${results.length} food banks`);
+    console.log(`Found ${results.length} food assistance locations`);
 
     return new Response(
       JSON.stringify({ results }),

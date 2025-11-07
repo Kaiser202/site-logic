@@ -20,40 +20,36 @@ async function extractItemsFromReceipt(base64Image: string): Promise<string[]> {
       model: 'google/gemini-2.5-flash',
       messages: [
         {
-          role: 'system',
-          content: 'Extract grocery or food item names from this receipt and return them as a comma-separated list. Only include the actual food items, not store names, totals, or other receipt information.'
-        },
-        {
           role: 'user',
           content: [
-            { type: 'text', text: 'Extract the list of food items from this receipt image:' },
+            { 
+              type: 'text', 
+              text: 'Extract all food items from this grocery receipt. List each item on a new line. Only include actual food products, not store names, prices, or other receipt details.' 
+            },
             { 
               type: 'image_url', 
-              image_url: { 
-                url: base64Image 
-              } 
+              image_url: { url: base64Image } 
             }
           ]
         }
-      ],
-      max_tokens: 500
+      ]
     })
   });
 
   if (!response.ok) {
     const error = await response.text();
-    console.error('OpenAI API error:', error);
+    console.error('AI API error:', error);
     throw new Error('Failed to extract items from receipt');
   }
 
   const data = await response.json();
   const itemsText = data.choices[0].message.content.trim();
   
-  // Split by commas and clean up
+  // Split by newlines and clean up
   return itemsText
-    .split(',')
-    .map((item: string) => item.trim())
-    .filter((item: string) => item.length > 0);
+    .split('\n')
+    .map((item: string) => item.trim().replace(/^[-*•\d.)\s]+/, ''))
+    .filter((item: string) => item.length > 2);
 }
 
 async function generateRecipes(items: string[]) {
@@ -69,95 +65,80 @@ async function generateRecipes(items: string[]) {
       model: 'google/gemini-2.5-flash',
       messages: [
         {
-          role: 'system',
-          content: 'You are a helpful chef assistant. Generate creative, easy recipes using available ingredients.'
-        },
-        {
           role: 'user',
-          content: `I have these ingredients: ${itemsList}. 
-          
-Suggest 3 easy, creative recipes that mostly use them.
+          content: `I have these ingredients: ${itemsList}
 
-For each recipe, provide:
-1. Recipe name
-2. Short description (1 sentence)
-3. List of ingredients (including amounts)
-4. Step-by-step instructions
-5. Basic nutritional information (calories, protein, carbs, fat per serving)
+Generate 3 simple recipes I can make with these ingredients. For each recipe, provide:
+- Name
+- Description (one sentence)
+- Ingredients list with measurements
+- Step-by-step cooking instructions
+- Approximate nutrition info (calories, protein, carbs, fat)
 
-Format each recipe clearly with headers.`
+Format each recipe clearly.`
         }
       ],
-      max_tokens: 2000
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: "generate_recipes",
+            description: "Generate recipe suggestions based on available ingredients",
+            parameters: {
+              type: "object",
+              properties: {
+                recipes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      name: { type: "string", description: "Recipe name" },
+                      description: { type: "string", description: "Brief description" },
+                      ingredients: { 
+                        type: "array", 
+                        items: { type: "string" },
+                        description: "List of ingredients with amounts"
+                      },
+                      instructions: { 
+                        type: "array", 
+                        items: { type: "string" },
+                        description: "Step by step instructions"
+                      },
+                      nutrition: { 
+                        type: "string", 
+                        description: "Nutrition information (calories, protein, carbs, fat)"
+                      }
+                    },
+                    required: ["name", "description", "ingredients", "instructions"]
+                  }
+                }
+              },
+              required: ["recipes"]
+            }
+          }
+        }
+      ],
+      tool_choice: { type: "function", function: { name: "generate_recipes" } }
     })
   });
 
   if (!response.ok) {
+    const errorText = await response.text();
+    console.error('Recipe generation error:', errorText);
     throw new Error('Failed to generate recipes');
   }
 
   const data = await response.json();
-  const recipesText = data.choices[0].message.content.trim();
   
-  // Parse the recipes from the text
-  return parseRecipes(recipesText);
-}
-
-function parseRecipes(text: string) {
-  const recipes = [];
-  
-  // Split by recipe numbers or headers
-  const recipeSections = text.split(/(?=Recipe \d+|### )/i).filter(s => s.trim());
-  
-  for (const section of recipeSections) {
-    if (section.length < 50) continue; // Skip very short sections
-    
-    const lines = section.split('\n').filter(l => l.trim());
-    
-    // Extract recipe name (first substantial line)
-    const nameMatch = section.match(/(?:Recipe \d+:|###\s+)?(.+?)(?:\n|Description)/i);
-    const name = nameMatch ? nameMatch[1].trim().replace(/[*#]/g, '') : 'Delicious Recipe';
-    
-    // Extract description
-    const descMatch = section.match(/Description:?\s*(.+?)(?:\n|Ingredients)/i);
-    const description = descMatch ? descMatch[1].trim() : 'A tasty dish made with your ingredients';
-    
-    // Extract ingredients
-    const ingredientsSection = section.match(/Ingredients:?\s*\n([\s\S]+?)(?:\n\n|Instructions|Steps)/i);
-    const ingredients = ingredientsSection 
-      ? ingredientsSection[1]
-          .split('\n')
-          .map(line => line.trim())
-          .filter(line => line && (line.startsWith('-') || line.startsWith('*') || line.match(/^\d/)))
-          .map(line => line.replace(/^[-*\d.)\s]+/, '').trim())
-      : [];
-    
-    // Extract instructions
-    const instructionsSection = section.match(/(?:Instructions|Steps):?\s*\n([\s\S]+?)(?:\n\n|Nutrition|$)/i);
-    const instructions = instructionsSection
-      ? instructionsSection[1]
-          .split('\n')
-          .map(line => line.trim())
-          .filter(line => line && (line.match(/^\d/) || line.startsWith('-') || line.startsWith('*')))
-          .map(line => line.replace(/^[-*\d.)\s]+/, '').trim())
-      : [];
-    
-    // Extract nutrition
-    const nutritionSection = section.match(/Nutrition(?:al Information)?:?\s*([\s\S]+?)(?:Recipe \d+|###|$)/i);
-    const nutrition = nutritionSection ? nutritionSection[1].trim() : null;
-    
-    if (ingredients.length > 0 && instructions.length > 0) {
-      recipes.push({
-        name,
-        description,
-        ingredients,
-        instructions,
-        nutrition
-      });
-    }
+  // Extract from tool call
+  const toolCall = data.choices[0].message.tool_calls?.[0];
+  if (!toolCall) {
+    console.error('No tool call in response:', JSON.stringify(data));
+    throw new Error('No recipes generated');
   }
   
-  return recipes.slice(0, 3); // Limit to 3 recipes
+  const result = JSON.parse(toolCall.function.arguments);
+  return result.recipes || [];
 }
 
 serve(async (req) => {
@@ -180,6 +161,10 @@ serve(async (req) => {
     const items = await extractItemsFromReceipt(image);
     console.log('Found items:', items);
 
+    if (items.length === 0) {
+      throw new Error('No food items found on receipt');
+    }
+
     console.log('Generating recipes...');
     const recipes = await generateRecipes(items);
     console.log('Generated recipes:', recipes.length);
@@ -192,7 +177,11 @@ serve(async (req) => {
   } catch (error: any) {
     console.error('Error:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ 
+        error: error.message,
+        items: [],
+        recipes: []
+      }),
       { 
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
