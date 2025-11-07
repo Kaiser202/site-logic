@@ -1,1 +1,10 @@
 project_id = "iqsvqkvfknvqcuksbzmo"
+
+[functions.find-food-banks]
+verify_jwt = false
+
+[functions.find-grocery-stores]
+verify_jwt = false
+
+[functions.scan-receipt]
+verify_jwt = false
