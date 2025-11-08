@@ -3,10 +3,11 @@ import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { MapPin, Phone, Clock, Loader2 } from "lucide-react";
+import { MapPin, Phone, Clock, Loader2, Navigation } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
+import { MapView } from "@/components/MapView";
 
 interface FoodBank {
   name: string;
@@ -14,6 +15,8 @@ interface FoodBank {
   distance: number;
   phone?: string;
   hours?: string;
+  lat?: number;
+  lon?: number;
 }
 
 const FoodBanks = () => {
@@ -21,6 +24,7 @@ const FoodBanks = () => {
   const [zipCode, setZipCode] = useState(searchParams.get("zip") || "");
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<FoodBank[]>([]);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
   const { toast } = useToast();
 
   const searchFoodBanks = async () => {
@@ -60,6 +64,44 @@ const FoodBanks = () => {
     }
   };
 
+  const handleNearMe = () => {
+    if (navigator.geolocation) {
+      setLoading(true);
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          const lat = position.coords.latitude;
+          const lon = position.coords.longitude;
+          setUserLocation({ lat, lon });
+
+          try {
+            const { data, error } = await supabase.functions.invoke("find-food-banks", {
+              body: { lat, lon, radius: 10 },
+            });
+
+            if (error) throw error;
+            setResults(data.results || []);
+          } catch (error: any) {
+            toast({
+              title: "Error",
+              description: error.message || "Failed to find nearby food banks",
+              variant: "destructive",
+            });
+          } finally {
+            setLoading(false);
+          }
+        },
+        () => {
+          setLoading(false);
+          toast({
+            title: "Location access denied",
+            description: "Please enable location access or enter a ZIP code",
+            variant: "destructive",
+          });
+        }
+      );
+    }
+  };
+
   useEffect(() => {
     if (searchParams.get("zip")) {
       searchFoodBanks();
@@ -90,7 +132,26 @@ const FoodBanks = () => {
               "Search"
             )}
           </Button>
+          <Button onClick={handleNearMe} disabled={loading} variant="outline">
+            <Navigation className="mr-2 h-4 w-4" />
+            Near Me
+          </Button>
         </div>
+
+        {results.length > 0 && (
+          <div className="mb-8">
+            <MapView 
+              locations={results.filter(r => r.lat && r.lon).map(r => ({
+                lat: r.lat!,
+                lon: r.lon!,
+                name: r.name,
+                address: r.address,
+                distance: r.distance,
+              }))}
+              center={userLocation}
+            />
+          </div>
+        )}
 
         {results.length > 0 && (
           <div className="space-y-4">

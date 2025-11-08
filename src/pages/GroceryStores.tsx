@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MapPin, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
+import { MapView } from "@/components/MapView";
 
 interface Store {
   name: string;
@@ -20,7 +22,14 @@ const GroceryStores = () => {
   const [zipCode, setZipCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<Store[]>([]);
+  const [filter, setFilter] = useState<"all" | "ebt" | "non-ebt">("all");
   const { toast } = useToast();
+
+  const filteredResults = results.filter((store) => {
+    if (filter === "ebt") return store.acceptsEBT;
+    if (filter === "non-ebt") return !store.acceptsEBT;
+    return true;
+  });
 
   const searchStores = async () => {
     if (!zipCode.trim()) {
@@ -125,10 +134,35 @@ const GroceryStores = () => {
         </div>
 
         {results.length > 0 && (
+          <>
+            <Tabs value={filter} onValueChange={(v) => setFilter(v as typeof filter)} className="mb-6">
+              <TabsList>
+                <TabsTrigger value="all">All Stores ({results.length})</TabsTrigger>
+                <TabsTrigger value="ebt">EBT Only ({results.filter(s => s.acceptsEBT).length})</TabsTrigger>
+                <TabsTrigger value="non-ebt">Non-EBT ({results.filter(s => !s.acceptsEBT).length})</TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            <div className="mb-8">
+              <MapView 
+                locations={filteredResults.filter(r => r.lat && r.lon).map(r => ({
+                  lat: r.lat!,
+                  lon: r.lon!,
+                  name: r.name,
+                  address: r.address,
+                  distance: r.distance,
+                  acceptsEBT: r.acceptsEBT,
+                }))}
+              />
+            </div>
+          </>
+        )}
+
+        {filteredResults.length > 0 && (
           <div className="space-y-4">
-            <p className="text-muted-foreground">Found {results.length} store(s)</p>
+            <p className="text-muted-foreground">Showing {filteredResults.length} store(s)</p>
             
-            {results.map((store, index) => (
+            {filteredResults.map((store, index) => (
               <Card key={index} className="p-6">
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="text-xl font-semibold">{store.name}</h3>

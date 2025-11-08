@@ -9,5 +9,8 @@ verify_jwt = false
 [functions.scan-receipt]
 verify_jwt = false
 
+[functions.chat]
+verify_jwt = false
+
 [functions.convert-image]
 verify_jwt = false

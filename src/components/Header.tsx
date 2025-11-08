@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { MapPin } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const Header = () => {
   return (
@@ -17,6 +18,7 @@ const Header = () => {
           </Link>
           
           <div className="hidden md:flex items-center gap-6">
+            <ThemeToggle />
             <Link to="/" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
               Home
             </Link>
