@@ -21,6 +21,8 @@ const ReceiptScanner = () => {
   const [items, setItems] = useState<string[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [user, setUser] = useState<User | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -37,7 +39,7 @@ const ReceiptScanner = () => {
     return () => subscription.unsubscribe();
   }, []);
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -49,6 +51,14 @@ const ReceiptScanner = () => {
       });
       return;
     }
+
+    setSelectedFile(file);
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+  };
+
+  const handleProcessReceipt = async () => {
+    if (!selectedFile) return;
 
     setLoading(true);
     try {
@@ -71,7 +81,7 @@ const ReceiptScanner = () => {
           description: `Found ${data.items?.length || 0} items and generated ${data.recipes?.length || 0} recipes`,
         });
       };
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(selectedFile);
     } catch (error: any) {
       toast({
         title: "Error",
@@ -80,6 +90,14 @@ const ReceiptScanner = () => {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleClearImage = () => {
+    setSelectedFile(null);
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(null);
     }
   };
 
@@ -99,41 +117,71 @@ const ReceiptScanner = () => {
           </Card>
         )}
         
-        <Card className="p-8 mb-8 text-center">
-          <div className="mb-4">
-            <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-accent">
-              <Upload className="h-8 w-8 text-accent-foreground" />
-            </div>
-          </div>
-          <h2 className="text-xl font-semibold mb-2">Upload Your Receipt</h2>
-          <p className="text-muted-foreground mb-6">
-            Take a photo of your grocery receipt and we'll extract the items and suggest recipes
-          </p>
-          
-          <label htmlFor="receipt-upload">
-            <Button disabled={loading} asChild>
-              <span>
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  <>
+        <Card className="p-8 mb-8">
+          {!previewUrl ? (
+            <div className="text-center">
+              <div className="mb-4">
+                <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-accent">
+                  <Upload className="h-8 w-8 text-accent-foreground" />
+                </div>
+              </div>
+              <h2 className="text-xl font-semibold mb-2">Upload Your Receipt</h2>
+              <p className="text-muted-foreground mb-6">
+                Take a photo of your grocery receipt and we'll extract the items and suggest recipes
+              </p>
+              
+              <label htmlFor="receipt-upload">
+                <Button asChild>
+                  <span>
                     <Upload className="mr-2 h-4 w-4" />
                     Choose Image
-                  </>
-                )}
-              </span>
-            </Button>
-          </label>
-          <input
-            id="receipt-upload"
-            type="file"
-            accept="image/*"
-            onChange={handleFileUpload}
-            className="hidden"
-          />
+                  </span>
+                </Button>
+              </label>
+              <input
+                id="receipt-upload"
+                type="file"
+                accept="image/*"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="relative">
+                <img
+                  src={previewUrl}
+                  alt="Receipt preview"
+                  className="w-full max-h-96 object-contain rounded-lg"
+                />
+              </div>
+              <div className="flex gap-3 justify-center">
+                <Button
+                  onClick={handleClearImage}
+                  variant="outline"
+                  disabled={loading}
+                >
+                  Choose Different Image
+                </Button>
+                <Button
+                  onClick={handleProcessReceipt}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <ChefHat className="mr-2 h-4 w-4" />
+                      Process Receipt
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
 
         {items.length > 0 && (
