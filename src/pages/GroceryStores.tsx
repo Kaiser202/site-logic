@@ -7,7 +7,6 @@ import { MapPin, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
-import { MapView } from "@/components/MapView";
 
 interface Store {
   name: string;
@@ -143,18 +142,6 @@ const GroceryStores = () => {
               </TabsList>
             </Tabs>
 
-            <div className="mb-8">
-              <MapView 
-                locations={filteredResults.filter(r => r.lat && r.lon).map(r => ({
-                  lat: r.lat!,
-                  lon: r.lon!,
-                  name: r.name,
-                  address: r.address,
-                  distance: r.distance,
-                  acceptsEBT: r.acceptsEBT,
-                }))}
-              />
-            </div>
           </>
         )}
 

@@ -7,7 +7,6 @@ import { MapPin, Phone, Clock, Loader2, Navigation } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
-import { MapView } from "@/components/MapView";
 
 interface FoodBank {
   name: string;
@@ -137,21 +136,6 @@ const FoodBanks = () => {
             Near Me
           </Button>
         </div>
-
-        {results.length > 0 && (
-          <div className="mb-8">
-            <MapView 
-              locations={results.filter(r => r.lat && r.lon).map(r => ({
-                lat: r.lat!,
-                lon: r.lon!,
-                name: r.name,
-                address: r.address,
-                distance: r.distance,
-              }))}
-              center={userLocation}
-            />
-          </div>
-        )}
 
         {results.length > 0 && (
           <div className="space-y-4">
