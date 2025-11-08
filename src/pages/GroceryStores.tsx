@@ -3,10 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MapPin, Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { MapPin, Loader2, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
+import { MapView } from "@/components/MapView";
 
 interface Store {
   name: string;
@@ -22,6 +24,7 @@ const GroceryStores = () => {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<Store[]>([]);
   const [filter, setFilter] = useState<"all" | "ebt" | "non-ebt">("all");
+  const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const { toast } = useToast();
 
   const filteredResults = results.filter((store) => {
@@ -142,6 +145,19 @@ const GroceryStores = () => {
               </TabsList>
             </Tabs>
 
+            <div className="mb-6">
+              <MapView 
+                locations={results.map(store => ({
+                  lat: store.lat || 0,
+                  lon: store.lon || 0,
+                  name: store.name,
+                  address: store.address,
+                  distance: store.distance,
+                  acceptsEBT: store.acceptsEBT
+                }))}
+                zoom={11}
+              />
+            </div>
           </>
         )}
 
@@ -150,39 +166,84 @@ const GroceryStores = () => {
             <p className="text-muted-foreground">Showing {filteredResults.length} store(s)</p>
             
             {filteredResults.map((store, index) => (
-              <Card key={index} className="p-6">
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="text-xl font-semibold">{store.name}</h3>
-                  {store.acceptsEBT && (
-                    <span className="bg-primary text-primary-foreground px-2 py-1 rounded text-xs font-semibold">
-                      EBT
-                    </span>
-                  )}
+              <Card 
+                key={index} 
+                className="p-4 sm:p-6 cursor-pointer hover:shadow-lg transition-shadow"
+                onClick={() => setSelectedStore(store)}
+              >
+                <div className="flex justify-between items-start mb-2 gap-2">
+                  <h3 className="text-lg sm:text-xl font-semibold">{store.name}</h3>
+                  <div className="flex gap-2 items-center shrink-0">
+                    {store.acceptsEBT && (
+                      <span className="bg-primary text-primary-foreground px-2 py-1 rounded text-xs font-semibold">
+                        EBT
+                      </span>
+                    )}
+                    <Info className="h-5 w-5 text-muted-foreground" />
+                  </div>
                 </div>
                 <div className="flex items-start gap-2 text-muted-foreground mb-3">
                   <MapPin className="h-5 w-5 mt-0.5 flex-shrink-0" />
                   <div className="flex-1">
-                    <p>{store.address}</p>
+                    <p className="text-sm sm:text-base">{store.address}</p>
                     <p className="text-sm font-medium text-primary mt-1">
                       {store.distance.toFixed(1)} miles away
                     </p>
                   </div>
                 </div>
-                {store.lat && store.lon && (
-                  <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${store.lat},${store.lon}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-sm text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    <MapPin className="h-4 w-4" />
-                    Open in Google Maps
-                  </a>
-                )}
               </Card>
             ))}
           </div>
         )}
+
+        <Dialog open={!!selectedStore} onOpenChange={() => setSelectedStore(null)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center justify-between gap-2">
+                <span>{selectedStore?.name}</span>
+                {selectedStore?.acceptsEBT && (
+                  <span className="bg-primary text-primary-foreground px-2 py-1 rounded text-xs font-semibold">
+                    EBT Accepted
+                  </span>
+                )}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="flex items-start gap-2 text-muted-foreground">
+                <MapPin className="h-5 w-5 mt-0.5 flex-shrink-0" />
+                <div>
+                  <p className="font-medium text-foreground mb-1">Address</p>
+                  <p>{selectedStore?.address}</p>
+                </div>
+              </div>
+              
+              <div>
+                <p className="font-medium text-foreground mb-1">Distance</p>
+                <p className="text-muted-foreground">{selectedStore?.distance.toFixed(1)} miles away</p>
+              </div>
+
+              {selectedStore?.acceptsEBT && (
+                <div className="p-4 bg-primary/10 rounded-lg border border-primary/20">
+                  <p className="text-sm font-medium text-foreground mb-1">EBT/SNAP Benefits</p>
+                  <p className="text-sm text-muted-foreground">This store accepts EBT and SNAP benefits for eligible purchases.</p>
+                </div>
+              )}
+
+              {selectedStore?.lat && selectedStore?.lon && (
+                <Button asChild className="w-full">
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${selectedStore.lat},${selectedStore.lon}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MapPin className="mr-2 h-4 w-4" />
+                    Get Directions
+                  </a>
+                </Button>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

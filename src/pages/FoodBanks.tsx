@@ -3,10 +3,12 @@ import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
-import { MapPin, Phone, Clock, Loader2, Navigation } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { MapPin, Phone, Clock, Loader2, Navigation, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
+import { MapView } from "@/components/MapView";
 
 interface FoodBank {
   name: string;
@@ -24,6 +26,7 @@ const FoodBanks = () => {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<FoodBank[]>([]);
   const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
+  const [selectedBank, setSelectedBank] = useState<FoodBank | null>(null);
   const { toast } = useToast();
 
   const searchFoodBanks = async () => {
@@ -138,43 +141,108 @@ const FoodBanks = () => {
         </div>
 
         {results.length > 0 && (
-          <div className="space-y-4">
-            <p className="text-muted-foreground">
-              Found {results.length} location(s) near {zipCode}
-            </p>
-            
-            {results.map((bank, index) => (
-              <Card key={index} className="p-6">
-                <h3 className="text-xl font-semibold mb-2">{bank.name}</h3>
-                
-                <div className="space-y-2 text-muted-foreground">
-                  <div className="flex items-start gap-2">
-                    <MapPin className="h-5 w-5 mt-0.5 flex-shrink-0" />
-                    <p>{bank.address}</p>
+          <>
+            <div className="mb-6">
+              <MapView 
+                locations={results.map(bank => ({
+                  lat: bank.lat || 0,
+                  lon: bank.lon || 0,
+                  name: bank.name,
+                  address: bank.address,
+                  distance: bank.distance
+                }))}
+                zoom={11}
+              />
+            </div>
+
+            <div className="space-y-4">
+              <p className="text-muted-foreground">
+                Found {results.length} location(s) {zipCode && `near ${zipCode}`}
+              </p>
+              
+              {results.map((bank, index) => (
+                <Card 
+                  key={index} 
+                  className="p-4 sm:p-6 cursor-pointer hover:shadow-lg transition-shadow"
+                  onClick={() => setSelectedBank(bank)}
+                >
+                  <div className="flex justify-between items-start mb-2 gap-2">
+                    <h3 className="text-lg sm:text-xl font-semibold">{bank.name}</h3>
+                    <Info className="h-5 w-5 text-muted-foreground shrink-0" />
                   </div>
                   
-                  {bank.phone && (
-                    <div className="flex items-center gap-2">
-                      <Phone className="h-5 w-5" />
-                      <p>{bank.phone}</p>
+                  <div className="space-y-2 text-muted-foreground text-sm sm:text-base">
+                    <div className="flex items-start gap-2">
+                      <MapPin className="h-5 w-5 mt-0.5 flex-shrink-0" />
+                      <p>{bank.address}</p>
                     </div>
-                  )}
-                  
-                  {bank.hours && (
-                    <div className="flex items-center gap-2">
-                      <Clock className="h-5 w-5" />
-                      <p>{bank.hours}</p>
-                    </div>
-                  )}
-                  
-                  <p className="text-sm font-medium text-primary">
-                    {bank.distance.toFixed(1)} miles away
-                  </p>
-                </div>
-              </Card>
-            ))}
-          </div>
+                    
+                    <p className="text-sm font-medium text-primary">
+                      {bank.distance.toFixed(1)} miles away
+                    </p>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </>
         )}
+
+        <Dialog open={!!selectedBank} onOpenChange={() => setSelectedBank(null)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{selectedBank?.name}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="flex items-start gap-2 text-muted-foreground">
+                <MapPin className="h-5 w-5 mt-0.5 flex-shrink-0" />
+                <div>
+                  <p className="font-medium text-foreground mb-1">Address</p>
+                  <p>{selectedBank?.address}</p>
+                </div>
+              </div>
+
+              {selectedBank?.phone && (
+                <div className="flex items-start gap-2 text-muted-foreground">
+                  <Phone className="h-5 w-5 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-foreground mb-1">Phone</p>
+                    <a href={`tel:${selectedBank.phone}`} className="hover:underline">
+                      {selectedBank.phone}
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {selectedBank?.hours && (
+                <div className="flex items-start gap-2 text-muted-foreground">
+                  <Clock className="h-5 w-5 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-foreground mb-1">Hours</p>
+                    <p>{selectedBank.hours}</p>
+                  </div>
+                </div>
+              )}
+              
+              <div>
+                <p className="font-medium text-foreground mb-1">Distance</p>
+                <p className="text-muted-foreground">{selectedBank?.distance.toFixed(1)} miles away</p>
+              </div>
+
+              {selectedBank?.lat && selectedBank?.lon && (
+                <Button asChild className="w-full">
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${selectedBank.lat},${selectedBank.lon}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MapPin className="mr-2 h-4 w-4" />
+                    Get Directions
+                  </a>
+                </Button>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

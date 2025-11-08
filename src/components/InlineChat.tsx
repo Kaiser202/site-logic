@@ -81,27 +81,27 @@ export const InlineChat = ({ ingredients }: InlineChatProps) => {
   };
 
   return (
-    <Card className="p-6">
-      <h3 className="text-xl font-semibold mb-4">Ask About Your Ingredients</h3>
-      <p className="text-sm text-muted-foreground mb-4">
+    <Card className="p-4 sm:p-6">
+      <h3 className="text-lg sm:text-xl font-semibold mb-2 sm:mb-4">Ask About Your Ingredients</h3>
+      <p className="text-xs sm:text-sm text-muted-foreground mb-3 sm:mb-4">
         Get recipe ideas, cooking tips, or nutrition information based on your ingredients
       </p>
 
       {messages.length > 0 && (
-        <div className="mb-4 space-y-4 max-h-96 overflow-y-auto">
+        <div className="mb-3 sm:mb-4 space-y-3 sm:space-y-4 max-h-64 sm:max-h-96 overflow-y-auto">
           {messages.map((message, index) => (
             <div
               key={index}
               className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
             >
               <div
-                className={`rounded-lg px-4 py-2 max-w-[80%] ${
+                className={`rounded-lg px-3 sm:px-4 py-2 max-w-[85%] sm:max-w-[80%] ${
                   message.role === "user"
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted text-foreground"
                 }`}
               >
-                <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                <p className="text-xs sm:text-sm whitespace-pre-wrap">{message.content}</p>
               </div>
             </div>
           ))}
@@ -116,9 +116,9 @@ export const InlineChat = ({ ingredients }: InlineChatProps) => {
           onChange={(e) => setInput(e.target.value)}
           onKeyPress={handleKeyPress}
           disabled={loading}
-          className="flex-1"
+          className="flex-1 text-sm"
         />
-        <Button onClick={sendMessage} disabled={loading || !input.trim()}>
+        <Button onClick={sendMessage} disabled={loading || !input.trim()} size="icon" className="shrink-0">
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
