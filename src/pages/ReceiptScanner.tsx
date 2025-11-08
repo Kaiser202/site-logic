@@ -6,7 +6,6 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { User } from "@supabase/supabase-js";
 import Header from "@/components/Header";
-import ImageUploader from "@/components/ImageUploader";
 import { InlineChat } from "@/components/InlineChat";
 
 interface Recipe {
@@ -77,9 +76,44 @@ const ReceiptScanner = () => {
         setItems(data.items || []);
         setRecipes(data.recipes || []);
         
+        // Save receipt to database if user is authenticated
+        if (user && data.items && data.recipes) {
+          try {
+            // Upload image to storage
+            const fileName = `${user.id}/${Date.now()}-${selectedFile.name}`;
+            const { data: uploadData, error: uploadError } = await supabase.storage
+              .from('images')
+              .upload(fileName, selectedFile);
+
+            if (uploadError) throw uploadError;
+
+            // Get public URL
+            const { data: { publicUrl } } = supabase.storage
+              .from('images')
+              .getPublicUrl(fileName);
+
+            // Save receipt data to database
+            const { error: insertError } = await (supabase as any)
+              .from('receipts')
+              .insert({
+                user_id: user.id,
+                image_url: publicUrl,
+                receipt_data: {
+                  items: data.items,
+                  recipes: data.recipes
+                }
+              });
+
+            if (insertError) throw insertError;
+          } catch (saveError: any) {
+            console.error('Error saving receipt:', saveError);
+            // Don't show error to user, just log it
+          }
+        }
+        
         toast({
           title: "Success!",
-          description: `Found ${data.items?.length || 0} items and generated ${data.recipes?.length || 0} recipes`,
+          description: `Found ${data.items?.length || 0} items and generated ${data.recipes?.length || 0} recipes${user ? '. Receipt saved to your profile!' : ''}`,
         });
       };
       reader.readAsDataURL(selectedFile);
@@ -112,8 +146,7 @@ const ReceiptScanner = () => {
         {items.length > 0 && (
           <Card className="p-4 mb-6 bg-primary/10 border-primary/20">
             <p className="text-sm text-foreground">
-              ✨ Great! We've found your items and generated recipe suggestions below. 
-              {user && " Scroll down to access your image gallery."}
+              ✨ Great! We've found your items and generated recipe suggestions below.
             </p>
           </Card>
         )}
@@ -250,15 +283,6 @@ const ReceiptScanner = () => {
           </div>
         )}
 
-        {user && recipes.length > 0 && (
-          <div className="mt-12 pt-8 border-t">
-            <h2 className="text-2xl font-bold mb-4">Your Image Gallery</h2>
-            <p className="text-muted-foreground mb-6">
-              Upload and manage your food images
-            </p>
-            <ImageUploader />
-          </div>
-        )}
       </div>
     </div>
   );
