@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { User } from "@supabase/supabase-js";
 import Header from "@/components/Header";
 import ImageUploader from "@/components/ImageUploader";
+import { InlineChat } from "@/components/InlineChat";
 
 interface Recipe {
   name: string;
@@ -185,19 +186,25 @@ const ReceiptScanner = () => {
         </Card>
 
         {items.length > 0 && (
-          <Card className="p-6 mb-8">
-            <h3 className="text-xl font-semibold mb-4">Detected Items</h3>
-            <div className="flex flex-wrap gap-2">
-              {items.map((item, index) => (
-                <span
-                  key={index}
-                  className="px-3 py-1 bg-accent text-accent-foreground rounded-full text-sm"
-                >
-                  {item}
-                </span>
-              ))}
+          <>
+            <Card className="p-6 mb-8">
+              <h3 className="text-xl font-semibold mb-4">Ingredients</h3>
+              <div className="flex flex-wrap gap-2">
+                {items.map((item, index) => (
+                  <span
+                    key={index}
+                    className="px-3 py-1 bg-accent text-accent-foreground rounded-full text-sm"
+                  >
+                    {item}
+                  </span>
+                ))}
+              </div>
+            </Card>
+
+            <div className="mb-8">
+              <InlineChat ingredients={items} />
             </div>
-          </Card>
+          </>
         )}
 
         {recipes.length > 0 && (
