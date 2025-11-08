@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { MapPin, Loader2, Info } from "lucide-react";
+import { MapPin, Loader2, Info, Phone, Clock, Package } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
@@ -17,6 +17,9 @@ interface Store {
   lat?: number;
   lon?: number;
   acceptsEBT?: boolean;
+  phone?: string;
+  hours?: string;
+  wellStocked?: boolean;
 }
 
 const GroceryStores = () => {
@@ -216,11 +219,49 @@ const GroceryStores = () => {
                   <p>{selectedStore?.address}</p>
                 </div>
               </div>
+
+              {selectedStore?.phone && (
+                <div className="flex items-start gap-2 text-muted-foreground">
+                  <Phone className="h-5 w-5 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-foreground mb-1">Phone</p>
+                    <a href={`tel:${selectedStore.phone}`} className="hover:underline">
+                      {selectedStore.phone}
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {selectedStore?.hours && (
+                <div className="flex items-start gap-2 text-muted-foreground">
+                  <Clock className="h-5 w-5 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-foreground mb-1">Hours</p>
+                    <p>{selectedStore.hours}</p>
+                  </div>
+                </div>
+              )}
               
               <div>
                 <p className="font-medium text-foreground mb-1">Distance</p>
                 <p className="text-muted-foreground">{selectedStore?.distance.toFixed(1)} miles away</p>
               </div>
+
+              {selectedStore?.wellStocked !== undefined && (
+                <div className={`p-4 rounded-lg border ${selectedStore.wellStocked ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200'}`}>
+                  <div className="flex items-center gap-2">
+                    <Package className="h-5 w-5" />
+                    <p className="text-sm font-medium text-foreground">
+                      {selectedStore.wellStocked ? 'Well Stocked' : 'Limited Stock'}
+                    </p>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {selectedStore.wellStocked 
+                      ? 'This store typically has good inventory levels'
+                      : 'Stock may be limited - consider calling ahead'}
+                  </p>
+                </div>
+              )}
 
               {selectedStore?.acceptsEBT && (
                 <div className="p-4 bg-primary/10 rounded-lg border border-primary/20">

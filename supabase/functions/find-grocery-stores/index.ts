@@ -126,6 +126,16 @@ serve(async (req) => {
         // Determine if it accepts EBT (we can't know for sure from OSM data, so we'll mark all as potential)
         // In reality, most major supermarkets and grocery stores do accept EBT
         const isLikelyEBT = tags.shop === 'supermarket' || tags.shop === 'grocery';
+        
+        // Extract phone and hours if available
+        const phone = tags['contact:phone'] || tags['phone'];
+        const hours = tags['opening_hours'];
+        
+        // Estimate stock status based on store type (larger stores typically better stocked)
+        const wellStocked = tags.shop === 'supermarket' || 
+                           (tags.brand && ['walmart', 'target', 'kroger', 'safeway', 'whole foods'].some(
+                             brand => tags.brand?.toLowerCase().includes(brand)
+                           ));
 
         return {
           name: tags.name || tags.brand || 'Grocery Store',
@@ -135,7 +145,10 @@ serve(async (req) => {
           distance: distance,
           lat: storeLat,
           lon: storeLon,
-          acceptsEBT: isLikelyEBT // Mark larger stores as likely accepting EBT
+          acceptsEBT: isLikelyEBT,
+          phone: phone || undefined,
+          hours: hours || undefined,
+          wellStocked: wellStocked || undefined
         };
       })
       .filter((store: any) => store !== null)

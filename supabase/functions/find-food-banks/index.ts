@@ -136,6 +136,11 @@ serve(async (req) => {
             name = 'Food Assistance Location';
           }
         }
+        
+        // Estimate stock status based on organization size indicators
+        const wellStocked = tags.name?.toLowerCase().includes('regional') ||
+                           tags.name?.toLowerCase().includes('central') ||
+                           tags.amenity === 'social_facility';
 
         return {
           name,
@@ -143,8 +148,11 @@ serve(async (req) => {
             ? addressParts.join(', ')
             : 'Address not available',
           distance: distance,
-          phone: tags.phone || tags['contact:phone'] || null,
-          hours: tags.opening_hours || null
+          phone: tags.phone || tags['contact:phone'],
+          hours: tags.opening_hours,
+          lat: bankLat,
+          lon: bankLon,
+          wellStocked: wellStocked || undefined
         };
       })
       .filter((bank: any) => bank !== null)

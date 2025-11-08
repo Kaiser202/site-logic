@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { MapPin, Phone, Clock, Loader2, Navigation, Info } from "lucide-react";
+import { MapPin, Phone, Clock, Loader2, Navigation, Info, Package } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
@@ -18,6 +18,7 @@ interface FoodBank {
   hours?: string;
   lat?: number;
   lon?: number;
+  wellStocked?: boolean;
 }
 
 const FoodBanks = () => {
@@ -227,6 +228,22 @@ const FoodBanks = () => {
                 <p className="font-medium text-foreground mb-1">Distance</p>
                 <p className="text-muted-foreground">{selectedBank?.distance.toFixed(1)} miles away</p>
               </div>
+
+              {selectedBank?.wellStocked !== undefined && (
+                <div className={`p-4 rounded-lg border ${selectedBank.wellStocked ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200'}`}>
+                  <div className="flex items-center gap-2">
+                    <Package className="h-5 w-5" />
+                    <p className="text-sm font-medium text-foreground">
+                      {selectedBank.wellStocked ? 'Well Stocked' : 'Limited Supplies'}
+                    </p>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {selectedBank.wellStocked 
+                      ? 'This food bank typically has good supply levels'
+                      : 'Supplies may be limited - consider calling ahead'}
+                  </p>
+                </div>
+              )}
 
               {selectedBank?.lat && selectedBank?.lon && (
                 <Button asChild className="w-full">
