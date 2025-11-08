@@ -58,7 +58,7 @@ export const InlineChat = ({ ingredients }: InlineChatProps) => {
 
       const assistantMessage: Message = {
         role: "assistant",
-        content: data.response || "Sorry, I couldn't process that.",
+        content: data.message || "Sorry, I couldn't process that.",
       };
       setMessages((prev) => [...prev, assistantMessage]);
     } catch (error: any) {

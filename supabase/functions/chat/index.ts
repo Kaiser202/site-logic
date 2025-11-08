@@ -29,7 +29,7 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: "You are a helpful assistant for a food bank finder app. You help users find food banks, grocery stores that accept EBT, and answer questions about food assistance programs. Be concise and helpful.",
+            content: "You are a helpful cooking assistant. Help users with recipe ideas, cooking tips, nutritional information, and meal planning based on their available ingredients. Be concise, practical, and encouraging. Focus on making the most of what they have.",
           },
           ...messages,
         ],

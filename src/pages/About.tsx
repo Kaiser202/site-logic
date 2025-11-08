@@ -9,10 +9,10 @@ const About = () => {
       
       <div className="container mx-auto px-4 py-12">
         <div className="max-w-4xl mx-auto">
-          <h1 className="text-4xl font-bold mb-6">About FoodConnect</h1>
+          <h1 className="text-4xl font-bold mb-6">About FoodBridge</h1>
           
           <p className="text-lg text-muted-foreground mb-8">
-            FoodConnect is dedicated to connecting communities with essential food resources. 
+            FoodBridge is dedicated to connecting communities with essential food resources.
             We believe that everyone deserves access to nutritious food and helpful resources 
             to make the most of what they have.
           </p>

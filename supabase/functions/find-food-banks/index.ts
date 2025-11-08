@@ -12,7 +12,7 @@ async function geocodeZip(zipCode: string) {
       `https://nominatim.openstreetmap.org/search?postalcode=${zipCode}&country=USA&format=json`,
       {
         headers: {
-          'User-Agent': 'FoodConnect/1.0'
+          'User-Agent': 'FoodBridge/1.0'
         }
       }
     );
