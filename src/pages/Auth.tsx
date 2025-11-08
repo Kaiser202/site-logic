@@ -8,12 +8,17 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
 import Header from "@/components/Header";
+import { z } from "zod";
+
+const emailSchema = z.string().trim().email("Please enter a valid email address");
+const passwordSchema = z.string().min(6, "Password must be at least 6 characters");
 
 const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [isSignUp, setIsSignUp] = useState(false);
+  const [isForgotPassword, setIsForgotPassword] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -31,7 +36,25 @@ const Auth = () => {
     setLoading(true);
 
     try {
-      if (isSignUp) {
+      // Validate email
+      emailSchema.parse(email);
+      
+      if (!isForgotPassword) {
+        // Validate password for sign in/sign up
+        passwordSchema.parse(password);
+      }
+
+      if (isForgotPassword) {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (error) throw error;
+        toast({
+          title: "Reset link sent!",
+          description: "Please check your email for the password reset link.",
+        });
+        setIsForgotPassword(false);
+      } else if (isSignUp) {
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -57,11 +80,19 @@ const Auth = () => {
         navigate("/");
       }
     } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
+      if (error instanceof z.ZodError) {
+        toast({
+          title: "Validation Error",
+          description: error.errors[0].message,
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: error.message,
+          variant: "destructive",
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -95,20 +126,27 @@ const Auth = () => {
         <div className="max-w-md mx-auto">
           <Card className="p-8">
             <h1 className="text-3xl font-bold mb-2 text-center">
-              {isSignUp ? "Create Account" : "Welcome Back"}
+              {isForgotPassword 
+                ? "Reset Password" 
+                : isSignUp 
+                ? "Create Account" 
+                : "Welcome Back"}
             </h1>
             <p className="text-muted-foreground text-center mb-6">
-              {isSignUp
+              {isForgotPassword
+                ? "Enter your email to receive a password reset link"
+                : isSignUp
                 ? "Sign up to save your recipes and images"
                 : "Sign in to access your saved recipes"}
             </p>
 
-            <Button
-              onClick={handleGoogleAuth}
-              disabled={loading}
-              variant="outline"
-              className="w-full mb-6"
-            >
+            {!isForgotPassword && (
+              <Button
+                onClick={handleGoogleAuth}
+                disabled={loading}
+                variant="outline"
+                className="w-full mb-6"
+              >
               {loading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
@@ -133,17 +171,20 @@ const Auth = () => {
               )}
               Continue with Google
             </Button>
+            )}
 
-            <div className="relative mb-6">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
+            {!isForgotPassword && (
+              <div className="relative mb-6">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-background px-2 text-muted-foreground">
+                    Or continue with email
+                  </span>
+                </div>
               </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">
-                  Or continue with email
-                </span>
-              </div>
-            </div>
+            )}
 
             <form onSubmit={handleEmailAuth} className="space-y-4">
               <div className="space-y-2">
@@ -157,38 +198,69 @@ const Auth = () => {
                   required
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
+              {!isForgotPassword && (
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
+              
+              {!isForgotPassword && !isSignUp && (
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => setIsForgotPassword(true)}
+                    className="text-sm text-primary hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {isSignUp ? "Creating account..." : "Signing in..."}
+                    {isForgotPassword 
+                      ? "Sending reset link..." 
+                      : isSignUp 
+                      ? "Creating account..." 
+                      : "Signing in..."}
                   </>
                 ) : (
-                  <>{isSignUp ? "Sign up" : "Sign in"}</>
+                  <>{isForgotPassword 
+                    ? "Send reset link" 
+                    : isSignUp 
+                    ? "Sign up" 
+                    : "Sign in"}</>
                 )}
               </Button>
             </form>
 
             <div className="mt-6 text-center text-sm">
-              <button
-                onClick={() => setIsSignUp(!isSignUp)}
-                className="text-primary hover:underline"
-              >
-                {isSignUp
-                  ? "Already have an account? Sign in"
-                  : "Don't have an account? Sign up"}
-              </button>
+              {isForgotPassword ? (
+                <button
+                  onClick={() => setIsForgotPassword(false)}
+                  className="text-primary hover:underline"
+                >
+                  Back to sign in
+                </button>
+              ) : (
+                <button
+                  onClick={() => setIsSignUp(!isSignUp)}
+                  className="text-primary hover:underline"
+                >
+                  {isSignUp
+                    ? "Already have an account? Sign in"
+                    : "Don't have an account? Sign up"}
+                </button>
+              )}
             </div>
           </Card>
         </div>

@@ -12,6 +12,7 @@ import ReceiptScanner from "./pages/ReceiptScanner";
 import Gallery from "./pages/Gallery";
 import Auth from "./pages/Auth";
 import VerifySuccess from "./pages/VerifySuccess";
+import ResetPassword from "./pages/ResetPassword";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import NotFound from "./pages/NotFound";
@@ -42,6 +43,7 @@ const App = () => (
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/verify-success" element={<VerifySuccess />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
