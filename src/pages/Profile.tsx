@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, User, Lock, Receipt, ArrowLeft } from "lucide-react";
+import { Loader2, User, Lock, Receipt, ArrowLeft, Edit2, Save, X } from "lucide-react";
 import Header from "@/components/Header";
 
 interface Profile {
@@ -23,6 +23,7 @@ interface ReceiptData {
   total_amount: number | null;
   receipt_date: string | null;
   created_at: string;
+  image_url: string | null;
 }
 
 const Profile = () => {
@@ -38,6 +39,8 @@ const Profile = () => {
     address: "",
   });
   const [receipts, setReceipts] = useState<ReceiptData[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editValues, setEditValues] = useState<{ store_name: string; total_amount: string }>({ store_name: "", total_amount: "" });
 
   useEffect(() => {
     checkUser();
@@ -77,7 +80,7 @@ const Profile = () => {
   const loadReceipts = async (userId: string) => {
     const { data, error } = await (supabase as any)
       .from("receipts")
-      .select("id, store_name, total_amount, receipt_date, created_at")
+      .select("id, store_name, total_amount, receipt_date, created_at, image_url")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
 
@@ -89,6 +92,54 @@ const Profile = () => {
     if (data) {
       setReceipts(data);
     }
+  };
+
+  const handleEditReceipt = (receipt: ReceiptData) => {
+    setEditingId(receipt.id);
+    setEditValues({
+      store_name: receipt.store_name || "",
+      total_amount: receipt.total_amount?.toString() || "0",
+    });
+  };
+
+  const handleSaveReceipt = async (receiptId: string) => {
+    setUpdating(true);
+    const { error } = await (supabase as any)
+      .from("receipts")
+      .update({
+        store_name: editValues.store_name,
+        total_amount: parseFloat(editValues.total_amount) || 0,
+      })
+      .eq("id", receiptId);
+
+    setUpdating(false);
+
+    if (error) {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Update local state
+    setReceipts(receipts.map(r => 
+      r.id === receiptId 
+        ? { ...r, store_name: editValues.store_name, total_amount: parseFloat(editValues.total_amount) }
+        : r
+    ));
+
+    setEditingId(null);
+    toast({
+      title: "Success",
+      description: "Receipt updated successfully",
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setEditValues({ store_name: "", total_amount: "" });
   };
 
   const handleUpdateProfile = async () => {
@@ -358,21 +409,84 @@ const Profile = () => {
                   <div className="space-y-4">
                     {receipts.map((receipt, index) => (
                       <div key={receipt.id}>
-                        {index > 0 && <Separator />}
-                        <div className="py-4 flex justify-between items-start">
-                          <div>
-                            <p className="font-medium">
-                              {receipt.store_name || "Unknown Store"}
-                            </p>
-                            <p className="text-sm text-muted-foreground">
-                              {receipt.receipt_date
-                                ? new Date(receipt.receipt_date).toLocaleDateString()
-                                : new Date(receipt.created_at).toLocaleDateString()}
-                            </p>
+                        {index > 0 && <Separator className="my-4" />}
+                        <div className="py-4 flex justify-between items-start gap-4">
+                          <div className="flex-1">
+                            {editingId === receipt.id ? (
+                              <div className="space-y-3">
+                                <Input
+                                  value={editValues.store_name}
+                                  onChange={(e) => setEditValues({ ...editValues, store_name: e.target.value })}
+                                  placeholder="Store name"
+                                  className="font-medium"
+                                />
+                                <Input
+                                  value={editValues.total_amount}
+                                  onChange={(e) => setEditValues({ ...editValues, total_amount: e.target.value })}
+                                  placeholder="0.00"
+                                  type="number"
+                                  step="0.01"
+                                  className="text-lg font-semibold w-32"
+                                />
+                                <p className="text-sm text-muted-foreground">
+                                  {receipt.receipt_date
+                                    ? new Date(receipt.receipt_date).toLocaleDateString()
+                                    : new Date(receipt.created_at).toLocaleDateString()}
+                                </p>
+                                <div className="flex gap-2">
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleSaveReceipt(receipt.id)}
+                                    disabled={updating}
+                                  >
+                                    {updating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handleCancelEdit}
+                                    disabled={updating}
+                                  >
+                                    <X className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-medium text-lg">
+                                    {receipt.store_name || "Unknown Store"}
+                                  </p>
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-8 w-8"
+                                    onClick={() => handleEditReceipt(receipt)}
+                                  >
+                                    <Edit2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                                <p className="text-2xl font-semibold">
+                                  ${receipt.total_amount?.toFixed(2) || "0.00"}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                  {receipt.receipt_date
+                                    ? new Date(receipt.receipt_date).toLocaleDateString()
+                                    : new Date(receipt.created_at).toLocaleDateString()}
+                                </p>
+                              </div>
+                            )}
                           </div>
-                          <p className="text-lg font-semibold">
-                            ${receipt.total_amount?.toFixed(2) || "0.00"}
-                          </p>
+                          
+                          {receipt.image_url && (
+                            <div className="w-32 h-32 flex-shrink-0">
+                              <img
+                                src={receipt.image_url}
+                                alt="Receipt"
+                                className="w-full h-full object-cover rounded-lg border"
+                              />
+                            </div>
+                          )}
                         </div>
                       </div>
                     ))}
