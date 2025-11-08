@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { GoogleMap, MarkerF, InfoWindowF, useJsApiLoader } from "@react-google-maps/api";
+import { GOOGLE_MAPS_API_KEY } from "@/config/maps";
 
 interface Location {
   lat: number;
@@ -25,10 +26,8 @@ const mapContainerStyle = {
 export const MapView = ({ locations, center, zoom = 12 }: MapViewProps) => {
   const [selectedMarker, setSelectedMarker] = useState<number | null>(null);
 
-  const googleMapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-
   const { isLoaded, loadError } = useJsApiLoader({
-    googleMapsApiKey: googleMapsApiKey || "",
+    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
   });
 
   const mapCenter = useMemo(() => {
@@ -74,7 +73,7 @@ export const MapView = ({ locations, center, zoom = 12 }: MapViewProps) => {
     );
   }
 
-  if (!googleMapsApiKey) {
+  if (!GOOGLE_MAPS_API_KEY || GOOGLE_MAPS_API_KEY === "YOUR_GOOGLE_MAPS_API_KEY_HERE") {
     return (
       <div className="w-full h-[500px] rounded-lg shadow-lg bg-muted flex items-center justify-center">
         <p className="text-muted-foreground">Google Maps API key not configured</p>
