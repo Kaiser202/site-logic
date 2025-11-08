@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { MapPin, User, Menu, X } from "lucide-react";
+import { User, Menu, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
@@ -12,6 +12,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import logo from "@/assets/logo.png";
 
 const Header = () => {
   const [user, setUser] = useState<SupabaseUser | null>(null);
@@ -38,9 +39,7 @@ const Header = () => {
       <nav className="container mx-auto px-4 py-4">
         <div className="flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary">
-              <MapPin className="h-6 w-6 text-primary-foreground" />
-            </div>
+            <img src={logo} alt="FoodBridge Logo" className="h-10 w-10 object-contain" />
             <div>
               <h1 className="text-xl font-bold text-foreground">FoodBridge</h1>
               <p className="text-xs text-muted-foreground">Community Food Resources</p>
