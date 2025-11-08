@@ -87,7 +87,7 @@ const Contact = () => {
                 <Mail className="h-6 w-6 text-accent-foreground" />
               </div>
               <h3 className="text-lg font-semibold mb-2">Email</h3>
-              <p className="text-muted-foreground">support@foodbridge.org</p>
+              <p className="text-muted-foreground">fudbridges@gmail.com</p>
             </Card>
 
             <Card className="p-6">
