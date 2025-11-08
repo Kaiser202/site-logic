@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Chatbot } from "@/components/Chatbot";
 import Home from "./pages/Home";
@@ -16,14 +16,22 @@ import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
+const ChatbotWrapper = () => {
+  const location = useLocation();
+  const isReceiptScanner = location.pathname === "/receipt-scanner";
+  
+  if (isReceiptScanner) return null;
+  return <Chatbot />;
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <ThemeProvider defaultTheme="system">
       <TooltipProvider>
         <Toaster />
         <Sonner />
-        <Chatbot />
         <BrowserRouter>
+        <ChatbotWrapper />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/food-banks" element={<FoodBanks />} />

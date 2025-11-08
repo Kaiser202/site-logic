@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Upload, Loader2, ChefHat } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { User } from "@supabase/supabase-js";
 import Header from "@/components/Header";
+import ImageUploader from "@/components/ImageUploader";
 
 interface Recipe {
   name: string;
@@ -18,7 +20,22 @@ const ReceiptScanner = () => {
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<string[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [user, setUser] = useState<User | null>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    // Check for existing session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
+    });
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -72,6 +89,15 @@ const ReceiptScanner = () => {
       
       <div className="container mx-auto px-4 py-8">
         <h1 className="text-3xl font-bold mb-6">Receipt Scanner</h1>
+        
+        {items.length > 0 && (
+          <Card className="p-4 mb-6 bg-primary/10 border-primary/20">
+            <p className="text-sm text-foreground">
+              ✨ Great! We've found your items and generated recipe suggestions below. 
+              {user && " Scroll down to access your image gallery."}
+            </p>
+          </Card>
+        )}
         
         <Card className="p-8 mb-8 text-center">
           <div className="mb-4">
@@ -166,6 +192,16 @@ const ReceiptScanner = () => {
                 )}
               </Card>
             ))}
+          </div>
+        )}
+
+        {user && recipes.length > 0 && (
+          <div className="mt-12 pt-8 border-t">
+            <h2 className="text-2xl font-bold mb-4">Your Image Gallery</h2>
+            <p className="text-muted-foreground mb-6">
+              Upload and manage your food images
+            </p>
+            <ImageUploader />
           </div>
         )}
       </div>

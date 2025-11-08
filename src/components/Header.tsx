@@ -31,9 +31,6 @@ const Header = () => {
             <Link to="/receipt-scanner" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
               Receipt Scanner
             </Link>
-            <Link to="/gallery" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
-              Gallery
-            </Link>
             <Link to="/about" className="text-sm font-medium text-foreground hover:text-primary transition-colors">
               About
             </Link>
