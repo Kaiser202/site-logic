@@ -1,13 +1,21 @@
 import { Link } from "react-router-dom";
-import { MapPin, User } from "lucide-react";
+import { MapPin, User, Menu, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { User as SupabaseUser } from "@supabase/supabase-js";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 
 const Header = () => {
   const [user, setUser] = useState<SupabaseUser | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -73,6 +81,81 @@ const Header = () => {
                 </Button>
               )}
             </div>
+          </div>
+
+          {/* Mobile Menu */}
+          <div className="flex md:hidden items-center gap-2">
+            <ThemeToggle />
+            <Sheet open={isOpen} onOpenChange={setIsOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Menu className="h-6 w-6" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-[300px]">
+                <SheetHeader>
+                  <SheetTitle>Menu</SheetTitle>
+                </SheetHeader>
+                <div className="flex flex-col gap-4 mt-6">
+                  <Link 
+                    to="/" 
+                    onClick={() => setIsOpen(false)}
+                    className="text-base font-medium text-foreground hover:text-primary transition-colors py-2"
+                  >
+                    Home
+                  </Link>
+                  <Link 
+                    to="/food-banks" 
+                    onClick={() => setIsOpen(false)}
+                    className="text-base font-medium text-foreground hover:text-primary transition-colors py-2"
+                  >
+                    Food Banks
+                  </Link>
+                  <Link 
+                    to="/grocery-stores" 
+                    onClick={() => setIsOpen(false)}
+                    className="text-base font-medium text-foreground hover:text-primary transition-colors py-2"
+                  >
+                    Grocery Stores
+                  </Link>
+                  <Link 
+                    to="/receipt-scanner" 
+                    onClick={() => setIsOpen(false)}
+                    className="text-base font-medium text-foreground hover:text-primary transition-colors py-2"
+                  >
+                    Receipt Scanner
+                  </Link>
+                  <Link 
+                    to="/about" 
+                    onClick={() => setIsOpen(false)}
+                    className="text-base font-medium text-foreground hover:text-primary transition-colors py-2"
+                  >
+                    About
+                  </Link>
+                  <Link 
+                    to="/contact" 
+                    onClick={() => setIsOpen(false)}
+                    className="text-base font-medium text-foreground hover:text-primary transition-colors py-2"
+                  >
+                    Contact
+                  </Link>
+                  <div className="pt-4 border-t">
+                    {user ? (
+                      <Button onClick={() => { handleSignOut(); setIsOpen(false); }} variant="outline" className="w-full">
+                        Sign Out
+                      </Button>
+                    ) : (
+                      <Button asChild className="w-full">
+                        <Link to="/auth" onClick={() => setIsOpen(false)}>
+                          <User className="mr-2 h-4 w-4" />
+                          Sign In
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </SheetContent>
+            </Sheet>
           </div>
         </div>
       </nav>
