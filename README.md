@@ -1,73 +1,62 @@
-# Welcome to your Lovable project
+🍽️ Hungry — Connecting Communities to Food Resources
 
-## Project info
+Hungry is a modern web application designed to help communities locate nearby food banks, access up-to-date information on available resources, and promote equitable food distribution. Built with accessibility and simplicity at its core, Hungry empowers users to find the support they need — quickly, intuitively, and without barriers.
 
-**URL**: https://lovable.dev/projects/e288f35f-111a-481d-a7cc-94095baf66b8
+💡 Purpose
 
-## How can I edit this code?
+Food insecurity remains a pressing issue in many communities. Often, the biggest challenge isn’t the lack of food — it’s the lack of information.
+Hungry bridges that gap by:
 
-There are several ways of editing your application.
+🗺️ Displaying local food banks with accurate locations and contact information.
 
-**Use Lovable**
+📦 Showing current availability or typical stock items (when connected to a backend).
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/e288f35f-111a-481d-a7cc-94095baf66b8) and start prompting.
+🤖 Offering an optional AI assistant that helps users discover nutritious recipes and guides them to resources that fit their needs.
 
-Changes made via Lovable will be committed automatically to this repo.
+💬 Encouraging community connection, allowing local organizers to update or promote food distribution events.
 
-**Use your preferred IDE**
+The app is built for speed, clarity, and accessibility — ensuring that users of all ages and devices can easily navigate and find help.
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+🧠 Technologies Behind Hungry
+⚡ Vite — Lightning-Fast Development
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+Vite is used as the build tool and development environment. It provides instant server startup and hot module replacement, ensuring developers can iterate rapidly while maintaining a highly optimized production build.
 
-Follow these steps:
+⚛️ React + TypeScript — Dynamic and Reliable UI
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+The app is powered by React, allowing for modular, component-based design that makes it both scalable and maintainable.
+TypeScript adds strong typing and early error detection, resulting in cleaner, safer, and more predictable code.
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+🎨 Tailwind CSS — Utility-First Styling
 
-# Step 3: Install the necessary dependencies.
-npm i
+For styling, Hungry uses Tailwind CSS, which enables rapid UI design with responsive, modern aesthetics. Every pixel of the interface — from buttons to layouts — is crafted for accessibility and mobile responsiveness.
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
-```
+🧩 shadcn/ui — Elegant and Consistent Components
 
-**Edit a file directly in GitHub**
+shadcn/ui brings in beautifully designed, customizable React components built on top of Tailwind. This gives Hungry a professional, polished look while maintaining full design flexibility.
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+🧠 AI Integration (Python API or Cloud Function) — Smart Assistance
 
-**Use GitHub Codespaces**
+An optional integration point connects to a Python-based AI backend (e.g., FastAPI or Flask).
+This allows users to chat with a recipe assistant that can:
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+Suggest healthy, affordable meal ideas.
 
-## What technologies are used for this project?
+Recommend food banks based on ZIP code or preferences.
 
-This project is built with:
+Answer community support questions.
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+🌍 Vision
 
-## How can I deploy this project?
+Hungry isn’t just a directory — it’s a digital bridge between communities and compassion.
+By combining data transparency, modern design, and AI assistance, it aims to make finding food resources as effortless as searching for a café.
 
-Simply open [Lovable](https://lovable.dev/projects/e288f35f-111a-481d-a7cc-94095baf66b8) and click on Share -> Publish.
+The project reflects a larger mission: to use technology not just for convenience, but for real-world impact — empowering communities through access, awareness, and empathy.
 
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+🏁 Built With Purpose
+Category	Technology	Purpose
+Frontend Framework	React (TypeScript)	Interactive and scalable UI
+Styling	Tailwind CSS + shadcn/ui	Modern, accessible, responsive design
+Build Tool	Vite	Ultra-fast local development and bundling
+AI Backend (Optional)	Python / FastAPI / Flask	Chatbot, resource matching, and recipe generation
+Hosting	Vercel / Netlify / Firebase	Easy deployment and global CDN access
