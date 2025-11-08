@@ -11,13 +11,11 @@ import { z } from "zod";
 
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100, "Name must be less than 100 characters"),
-  email: z.string().trim().email("Invalid email address").max(255, "Email must be less than 255 characters"),
   message: z.string().trim().min(1, "Message is required").max(1000, "Message must be less than 1000 characters"),
 });
 
 const Contact = () => {
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
@@ -30,13 +28,15 @@ const Contact = () => {
       // Validate input
       const validatedData = contactSchema.parse({
         name: name.trim(),
-        email: email.trim(),
         message: message.trim(),
       });
 
-      // Send email via edge function
+      // Send email via edge function with auto-populated email
       const { error } = await supabase.functions.invoke("send-contact-email", {
-        body: validatedData,
+        body: {
+          ...validatedData,
+          email: "ahsannadeem252@gmail.com",
+        },
       });
 
       if (error) throw error;
@@ -47,7 +47,6 @@ const Contact = () => {
       });
       
       setName("");
-      setEmail("");
       setMessage("");
     } catch (error: any) {
       if (error instanceof z.ZodError) {
@@ -110,19 +109,6 @@ const Contact = () => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your name"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="email" className="block text-sm font-medium mb-2">
-                  Email
-                </label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="your.email@example.com"
                 />
               </div>
 
