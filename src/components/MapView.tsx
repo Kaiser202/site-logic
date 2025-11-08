@@ -1,6 +1,5 @@
-import { useEffect, useRef } from "react";
-import mapboxgl from "mapbox-gl";
-import "mapbox-gl/dist/mapbox-gl.css";
+import { useMemo, useState } from "react";
+import { GoogleMap, MarkerF, InfoWindowF, useJsApiLoader } from "@react-google-maps/api";
 
 interface Location {
   lat: number;
@@ -17,95 +16,113 @@ interface MapViewProps {
   zoom?: number;
 }
 
+const mapContainerStyle = {
+  width: "100%",
+  height: "500px",
+  borderRadius: "0.5rem",
+};
+
 export const MapView = ({ locations, center, zoom = 12 }: MapViewProps) => {
-  const mapContainer = useRef<HTMLDivElement>(null);
-  const map = useRef<mapboxgl.Map | null>(null);
-  const markers = useRef<mapboxgl.Marker[]>([]);
+  const [selectedMarker, setSelectedMarker] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (!mapContainer.current) return;
+  const googleMapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
-    const mapboxToken = import.meta.env.VITE_MAPBOX_PUBLIC_TOKEN;
-    
-    if (!mapboxToken) {
-      console.error("Mapbox token not found");
-      return;
-    }
+  const { isLoaded, loadError } = useJsApiLoader({
+    googleMapsApiKey: googleMapsApiKey || "",
+  });
 
-    mapboxgl.accessToken = mapboxToken;
-
-    // Calculate center from locations if not provided
-    const mapCenter = center || (locations.length > 0 
-      ? { 
-          lat: locations.reduce((sum, loc) => sum + loc.lat, 0) / locations.length,
-          lon: locations.reduce((sum, loc) => sum + loc.lon, 0) / locations.length
-        }
-      : { lat: 39.8283, lon: -98.5795 }); // Center of US
-
-    map.current = new mapboxgl.Map({
-      container: mapContainer.current,
-      style: "mapbox://styles/mapbox/streets-v12",
-      center: [mapCenter.lon, mapCenter.lat],
-      zoom: zoom,
-    });
-
-    map.current.addControl(new mapboxgl.NavigationControl(), "top-right");
-
-    return () => {
-      markers.current.forEach(marker => marker.remove());
-      markers.current = [];
-      map.current?.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!map.current) return;
-
-    // Clear existing markers
-    markers.current.forEach(marker => marker.remove());
-    markers.current = [];
-
-    // Add new markers
-    locations.forEach((location) => {
-      const el = document.createElement("div");
-      el.className = "marker";
-      el.style.backgroundColor = location.acceptsEBT ? "#4CAF50" : "#FF6B35";
-      el.style.width = "30px";
-      el.style.height = "30px";
-      el.style.borderRadius = "50%";
-      el.style.border = "3px solid white";
-      el.style.boxShadow = "0 2px 4px rgba(0,0,0,0.3)";
-      el.style.cursor = "pointer";
-
-      const popup = new mapboxgl.Popup({ offset: 25 }).setHTML(
-        `<div class="p-2">
-          <h3 class="font-bold text-sm">${location.name}</h3>
-          <p class="text-xs text-gray-600">${location.address}</p>
-          ${location.distance ? `<p class="text-xs text-primary mt-1">${location.distance.toFixed(1)} miles away</p>` : ""}
-          ${location.acceptsEBT ? '<span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded mt-1 inline-block">EBT Accepted</span>' : ""}
-        </div>`
-      );
-
-      const marker = new mapboxgl.Marker(el)
-        .setLngLat([location.lon, location.lat])
-        .setPopup(popup)
-        .addTo(map.current!);
-
-      markers.current.push(marker);
-    });
-
-    // Fit map to markers if there are any
+  const mapCenter = useMemo(() => {
+    if (center) return { lat: center.lat, lng: center.lon };
     if (locations.length > 0) {
-      const bounds = new mapboxgl.LngLatBounds();
-      locations.forEach(loc => bounds.extend([loc.lon, loc.lat]));
-      map.current.fitBounds(bounds, { padding: 50, maxZoom: 14 });
+      const avgLat = locations.reduce((sum, loc) => sum + loc.lat, 0) / locations.length;
+      const avgLon = locations.reduce((sum, loc) => sum + loc.lon, 0) / locations.length;
+      return { lat: avgLat, lng: avgLon };
     }
-  }, [locations]);
+    return { lat: 39.8283, lng: -98.5795 }; // Center of US
+  }, [center, locations]);
 
-  useEffect(() => {
-    if (!map.current || !center) return;
-    map.current.flyTo({ center: [center.lon, center.lat], zoom: zoom });
-  }, [center, zoom]);
+  const mapOptions = useMemo(() => ({
+    disableDefaultUI: false,
+    clickableIcons: false,
+    scrollwheel: true,
+    styles: [
+      {
+        featureType: "poi",
+        elementType: "labels",
+        stylers: [{ visibility: "off" }],
+      },
+    ],
+    zoomControl: true,
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: true,
+  }), []);
 
-  return <div ref={mapContainer} className="w-full h-[500px] rounded-lg shadow-lg" />;
+  if (loadError) {
+    return (
+      <div className="w-full h-[500px] rounded-lg shadow-lg bg-muted flex items-center justify-center">
+        <p className="text-muted-foreground">Error loading maps. Please check your API key.</p>
+      </div>
+    );
+  }
+
+  if (!isLoaded) {
+    return (
+      <div className="w-full h-[500px] rounded-lg shadow-lg bg-muted flex items-center justify-center">
+        <p className="text-muted-foreground">Loading map...</p>
+      </div>
+    );
+  }
+
+  if (!googleMapsApiKey) {
+    return (
+      <div className="w-full h-[500px] rounded-lg shadow-lg bg-muted flex items-center justify-center">
+        <p className="text-muted-foreground">Google Maps API key not configured</p>
+      </div>
+    );
+  }
+
+  return (
+    <GoogleMap
+      mapContainerStyle={mapContainerStyle}
+      center={mapCenter}
+      zoom={zoom}
+      options={mapOptions}
+    >
+      {locations.map((location, index) => (
+        <MarkerF
+          key={index}
+          position={{ lat: location.lat, lng: location.lon }}
+          onClick={() => setSelectedMarker(index)}
+          icon={{
+            path: google.maps.SymbolPath.CIRCLE,
+            fillColor: location.acceptsEBT ? "#4CAF50" : "#FF6B35",
+            fillOpacity: 1,
+            strokeColor: "#ffffff",
+            strokeWeight: 3,
+            scale: 10,
+          }}
+        >
+          {selectedMarker === index && (
+            <InfoWindowF onCloseClick={() => setSelectedMarker(null)}>
+              <div className="p-2 min-w-[200px]">
+                <h3 className="font-bold text-sm mb-1">{location.name}</h3>
+                <p className="text-xs text-gray-600 mb-1">{location.address}</p>
+                {location.distance && (
+                  <p className="text-xs text-primary font-medium">
+                    {location.distance.toFixed(1)} miles away
+                  </p>
+                )}
+                {location.acceptsEBT && (
+                  <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded mt-1 inline-block">
+                    EBT Accepted
+                  </span>
+                )}
+              </div>
+            </InfoWindowF>
+          )}
+        </MarkerF>
+      ))}
+    </GoogleMap>
+  );
 };
