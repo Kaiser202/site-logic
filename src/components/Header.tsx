@@ -69,9 +69,17 @@ const Header = () => {
             <div className="flex items-center gap-3">
               <ThemeToggle />
               {user ? (
-                <Button onClick={handleSignOut} variant="outline" size="sm">
-                  Sign Out
-                </Button>
+                <>
+                  <Button asChild variant="ghost" size="sm">
+                    <Link to="/profile">
+                      <User className="mr-2 h-4 w-4" />
+                      Profile
+                    </Link>
+                  </Button>
+                  <Button onClick={handleSignOut} variant="outline" size="sm">
+                    Sign Out
+                  </Button>
+                </>
               ) : (
                 <Button asChild size="sm">
                   <Link to="/auth">
@@ -139,11 +147,19 @@ const Header = () => {
                   >
                     Contact
                   </Link>
-                  <div className="pt-4 border-t">
+                  <div className="pt-4 border-t space-y-2">
                     {user ? (
-                      <Button onClick={() => { handleSignOut(); setIsOpen(false); }} variant="outline" className="w-full">
-                        Sign Out
-                      </Button>
+                      <>
+                        <Button asChild variant="ghost" className="w-full">
+                          <Link to="/profile" onClick={() => setIsOpen(false)}>
+                            <User className="mr-2 h-4 w-4" />
+                            Profile
+                          </Link>
+                        </Button>
+                        <Button onClick={() => { handleSignOut(); setIsOpen(false); }} variant="outline" className="w-full">
+                          Sign Out
+                        </Button>
+                      </>
                     ) : (
                       <Button asChild className="w-full">
                         <Link to="/auth" onClick={() => setIsOpen(false)}>
